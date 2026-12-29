@@ -1,0 +1,135 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S. 2.0</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050b16;color:#dff8ff;font-family:Arial,sans-serif;min-height:100vh}
+header{padding:20px;text-align:center;border-bottom:1px solid #123b53;letter-spacing:4px;color:#55dfff}
+main{max-width:950px;margin:auto;padding:25px}
+.core{width:175px;height:175px;border-radius:50%;margin:25px auto;background:radial-gradient(circle,#a5f5ff 0%,#1686bb 18%,#06223c 48%,transparent 70%);box-shadow:0 0 35px #00bfff,0 0 85px #006caa;animation:pulse 3s infinite}
+@keyframes pulse{50%{transform:scale(1.08);filter:brightness(1.5)}}
+.status{text-align:center;color:#5be5ff;letter-spacing:3px;font-size:13px}
+.panel{background:#09182a;border:1px solid #164361;border-radius:14px;padding:18px;margin-top:20px}
+h2{font-size:15px;color:#55dfff;letter-spacing:2px}
+#chat{height:300px;overflow-y:auto;padding:10px}
+.msg{padding:11px;margin:9px 0;border-radius:9px;background:#10263b;overflow-wrap:anywhere}
+.user{border-left:3px solid #48cfff}
+.ai{border-left:3px solid #00e6a0}
+.system{border-left:3px solid #ffbb55;color:#ffd28a}
+.controls{display:flex;gap:8px;margin-top:12px}
+input{flex:1;min-width:0;background:#06111e;border:1px solid #24617e;border-radius:8px;padding:13px;color:white}
+button{background:#087eaa;color:white;border:0;border-radius:8px;padding:12px 16px;cursor:pointer}
+button:hover{background:#0ba7d6}
+.small{font-size:12px;color:#81a9bc;text-align:center}
+@media(max-width:500px){main{padding:14px}.controls{flex-wrap:wrap}.controls input{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header>J.A.R.V.I.S. 2.0</header>
+<main>
+<div class="core"></div>
+<div class="status" id="status">● SYSTEM ONLINE</div>
+
+<section class="panel">
+<h2>AI COMMUNICATION</h2>
+<div id="chat">
+<div class="msg ai">J.A.R.V.I.S.: Good day. All systems are ready. How may I assist you?</div>
+</div>
+<div class="controls">
+<input id="message" placeholder="Ask JARVIS anything..." autocomplete="off">
+<button id="send">SEND</button>
+<button id="voice" title="Voice input">🎙️</button>
+</div>
+<p class="small">JARVIS AI INTERFACE • VERSION 2.0</p>
+</section>
+
+<section class="panel">
+<h2>SYSTEM MONITOR</h2>
+<p>Interface: <span style="color:#55e5ff">ONLINE</span></p>
+<p>AI Connection: <span id="connection">NOT TESTED</span></p>
+<p>Local Time: <span id="clock">--:--:--</span></p>
+</section>
+</main>
+
+<script>
+const API = "https://jarvis-backend-2-0.onrender.com/api/chat";
+const chat = document.getElementById("chat");
+const input = document.getElementById("message");
+const status = document.getElementById("status");
+const connection = document.getElementById("connection");
+let busy = false;
+
+function addMessage(sender,text,type){
+ const div=document.createElement("div");
+ div.className="msg "+type;
+ div.textContent=sender+": "+text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+async function respond(text){
+ if(busy)return;
+ busy=true;
+ status.textContent="● CONNECTING TO AI...";
+ addMessage("SYSTEM","Connecting to JARVIS AI...","system");
+ try{
+  const response=await fetch(API,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message:text})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Request failed");
+  if(!data.reply)throw new Error("No reply received from backend");
+  addMessage("J.A.R.V.I.S.",data.reply,"ai");
+  connection.textContent="CONNECTED";
+  status.textContent="● SYSTEM ONLINE";
+ }catch(error){
+  addMessage("SYSTEM","Connection error: "+error.message,"system");
+  connection.textContent="ERROR";
+  status.textContent="● CONNECTION ISSUE";
+ }finally{
+  busy=false;
+ }
+}
+
+function sendMessage(){
+ const text=input.value.trim();
+ if(!text||busy)return;
+ addMessage("YOU",text,"user");
+ input.value="";
+ respond(text);
+}
+
+document.getElementById("send").addEventListener("click",sendMessage);
+input.addEventListener("keydown",e=>{
+ if(e.key==="Enter")sendMessage();
+});
+
+document.getElementById("voice").addEventListener("click",()=>{
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  addMessage("SYSTEM","Voice recognition is not supported by this browser.","system");
+  return;
+ }
+ const recognition=new SpeechRecognition();
+ recognition.lang="en-US";
+ recognition.onresult=e=>{
+  input.value=e.results[0][0].transcript;
+  sendMessage();
+ };
+ recognition.start();
+});
+
+function updateClock(){
+ document.getElementById("clock").textContent=new Date().toLocaleTimeString();
+}
+updateClock();
+setInterval(updateClock,1000);
+</script>
+</body>
+</html>
